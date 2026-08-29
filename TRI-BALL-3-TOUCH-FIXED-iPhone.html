@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TRI-BALL 3</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#050b14;color:#fff;font-family:Arial,sans-serif;overflow:hidden;touch-action:none}
+#app{height:100svh;display:flex;flex-direction:column;align-items:center}
+header{width:min(100%,1000px);height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;background:#0b1422;border-bottom:1px solid #334b68}
+.logo{font-size:23px;font-weight:1000;color:#ffd21c;letter-spacing:1px}.score{font-size:20px;font-weight:900}.mode{font-size:16px;font-weight:1000}
+#game{width:min(100vw,1000px);height:min(64vh,620px);display:block;background:#267b3a}
+#bar{width:min(100%,1000px);background:#0b1626;padding:5px;text-align:center;font-size:12px}
+#controls{width:min(100%,1000px);background:#091321;display:flex;justify-content:space-between;padding:5px 8px;align-items:center}
+.dpad{display:grid;grid-template-columns:45px 45px 45px;grid-template-rows:39px 39px;gap:3px}.dpad span{display:block}
+button{min-width:45px;min-height:39px;border:1px solid #506988;border-radius:11px;background:#1a304b;color:#fff;font-weight:900;font-size:15px}
+button:active{transform:scale(.94);background:#3a5b7e}
+.action{display:grid;grid-template-columns:78px 70px;gap:6px}.action button{height:55px}
+#act{background:#f0a900;color:#111;border-color:#ffe27a}.small{font-size:10px}
+#menu{position:fixed;inset:0;z-index:100;pointer-events:auto;background:linear-gradient(#020812eF,#071321F5);display:flex;align-items:center;justify-content:center;padding:18px}
+.card{width:min(94vw,560px);background:#101e32;border:2px solid #395473;border-radius:25px;padding:20px;text-align:center;box-shadow:0 18px 70px #000}
+.card h1{margin:0;color:#ffd21c;font-size:44px;letter-spacing:2px}.tag{font-weight:900;font-size:18px}.sports{font-size:35px;margin:6px}.desc{color:#c9d5e4;line-height:1.45;font-size:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px;position:relative;z-index:101}.grid button{min-height:55px}.primary{background:#f0a900;color:#111}
+.hidden{display:none!important}
+#toast{position:fixed;top:58px;left:50%;transform:translateX(-50%) scale(.9);opacity:0;z-index:8;background:#000d;border:1px solid #67809e;border-radius:22px;padding:9px 16px;font-weight:1000;transition:.15s;text-align:center}
+#challenge{position:fixed;right:8px;top:58px;z-index:4;background:#0009;padding:7px 9px;border-radius:10px;font-size:11px;text-align:right}
+</style>
+</head>
+<body>
+<div id="app">
+<header><div class="logo">TRI-BALL 3</div><div id="mode" class="mode">🏀 BASKETBALL</div><div id="score" class="score">0 - 0</div></header>
+<canvas id="game" width="1000" height="620"></canvas>
+<div id="bar"><b id="hint">Dribble to score</b> • Match goal: 25 • Sport switches every 10 seconds</div>
+<div id="challenge">🔥 CHALLENGE<br><span id="challengeText">Score in all 3 sports!</span></div>
+<div id="controls">
+<div class="dpad"><span></span><button data-key="up">▲</button><span></span><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
+<div class="action"><button id="act">ACTION</button><button id="boost">⚡<br><span class="small">BOOST</span></button></div>
+</div>
+</div>
+<div id="toast"></div>
+<div id="menu">
+<div class="card">
+<h1>TRI-BALL 3</h1><div class="sports">🏀 ⚽ 🏈</div><div class="tag">ONE BALL. THREE SPORTS.</div><div style="margin:8px auto;padding:7px 12px;border:1px solid #ffd21c;border-radius:14px;width:max-content;font-weight:900;color:#ffd21c">⭐ YOU ARE THE TRI-BALL STAR</div>
+<p class="desc">Fast matches. Wild sport switches. Big plays.<br>No nets. No hoops. Just get the ONE BALL across the line.</p>
+<div class="grid">
+<button class="primary" id="quick">🔥 QUICK MATCH</button><button id="two">👥 2 PLAYER</button>
+<button id="practice">🎯 PRACTICE</button><button id="how">❓ HOW TO PLAY</button>
+</div>
+</div>
+</div>
+
+<script>
+const C=document.getElementById('game'),ctx=C.getContext('2d'),W=1000,H=620;
+const M=[
+{name:'🏀 BASKETBALL',color:'#ff9d00',pts:3,hint:'DRIBBLE: run the ball across the opponent line'},
+{name:'⚽ SOCCER',color:'#20b9ff',pts:2,hint:'KICK: kick the ball across the opponent line'},
+{name:'🏈 FOOTBALL',color:'#8de22d',pts:6,hint:'THROW/RUN: get the ball across the opponent line'}
+];
+let mode=0,home=0,away=0,t=0,running=false,two=false,practice=false,last=0,keys={},particles=[],trail=[],combo=0,challengeSports=new Set(),toastT=0;
+let p1,p2,ball,enemies;
+function gameStart(tw=false,pr=false){
+two=tw;practice=pr;mode=0;home=away=0;t=0;combo=0;challengeSports=new Set();particles=[];trail=[];
+p1={x:150,y:310,boost:100};p2={x:840,y:310,boost:100};ball={x:180,y:310,vx:0,vy:0,owner:1,spin:0};
+enemies=tw?[]:[{x:560,y:150},{x:660,y:470},{x:760,y:310}];running=true;document.getElementById('menu').classList.add('hidden');ui();say(tw?'👥 2 PLAYER!':'🔥 GAME ON!');}
+function ui(){modeEl().textContent=M[mode].name;modeEl().style.color=M[mode].color;document.getElementById('score').textContent=home+' - '+away;document.getElementById('hint').textContent=M[mode].hint;document.getElementById('challengeText').textContent=challengeSports.size===3?'🏆 MEGA CHALLENGE COMPLETE!':'Score in all 3 sports!';}
+function modeEl(){return document.getElementById('mode')}
+function say(s){let z=document.getElementById('toast');z.innerHTML=s;z.style.opacity=1;z.style.transform='translateX(-50%) scale(1)';clearTimeout(toastT);toastT=setTimeout(()=>{z.style.opacity=0;z.style.transform='translateX(-50%) scale(.9)'},1000)}
+function switchMode(){mode=(mode+1)%3;t=0;say('SWITCH! '+M[mode].name);ui()}
+function burst(px,py,col,n=18){for(let i=0;i<n;i++){let a=Math.random()*Math.PI*2,s=1+Math.random()*5;particles.push({x:px,y:py,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.7,col})}}
+function resetPositions(){p1.x=150;p1.y=310;p2.x=850;p2.y=310;ball.owner=1;ball.x=178;ball.y=310;ball.vx=ball.vy=0;trail=[];enemies.forEach((e,i)=>{e.x=570+i*95;e.y=155+i*145})}
+function score(team){
+let pts=M[mode].pts+(t<2?2:0);if(team===1)home+=pts;else away+=pts;
+if(team===1){challengeSports.add(mode);combo++;}else combo=0;
+burst(team===1?900:100,310,M[mode].color,30);
+say(team===1?'🏆 SCORE! +'+pts+(t<2?' 🔥':''):'🤖 OPPONENT SCORES');
+if(challengeSports.size===3){say('🏆 ALL 3 SPORTS! MEGA CHALLENGE!');challengeSports.clear()}
+if(home>=25||away>=25){running=false;setTimeout(()=>document.getElementById('menu').classList.remove('hidden'),1200);say(home>=25?'🎉 YOU WIN!':'🤖 COMPUTER WINS!');return}
+resetPositions();ui();
+}
+function action(){
+if(!running)return;
+if(ball.owner===1){
+if(mode===0){p1.x=Math.min(915,p1.x+100);ball.x=p1.x+28;burst(p1.x,p1.y,M[mode].color,8);say('🏀 DRIBBLE!')}
+else if(mode===1){ball.owner=0;ball.vx=14;ball.vy=(Math.random()-.5)*6;say('⚽ KICK!')}
+else {ball.owner=0;ball.vx=17;ball.vy=(Math.random()-.5)*3;say('🏈 THROW!')}
+}else if(two&&ball.owner===2){
+if(mode===0){p2.x=Math.max(85,p2.x-100);ball.x=p2.x-28}
+else{ball.owner=0;ball.vx=-15;ball.vy=(Math.random()-.5)*5}
+}}
+function boost(){if(!running||p1.boost<25)return;p1.boost-=25;p1.x=Math.min(915,p1.x+115);say('⚡ TURBO!');burst(p1.x,p1.y,'#fff',15)}
+function move1(dt){let vx=0,vy=0;if(keys.left)vx--;if(keys.right)vx++;if(keys.up)vy--;if(keys.down)vy++;p1.x=Math.max(85,Math.min(915,p1.x+vx*4.8));p1.y=Math.max(55,Math.min(565,p1.y+vy*4.8));p1.boost=Math.min(100,p1.boost+dt*5)}
+function move2(dt){let vx=0,vy=0;if(keys.j)vx--;if(keys.l)vx++;if(keys.i)vy--;if(keys.k)vy++;p2.x=Math.max(85,Math.min(915,p2.x+vx*4.8));p2.y=Math.max(55,Math.min(565,p2.y+vy*4.8))}
+function update(dt){
+if(!running)return;t+=dt;if(t>10&&!practice)switchMode();move1(dt);
+if(two)move2(dt);else{
+let target=ball.owner===2?p2:ball;enemies.forEach(e=>{let dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy)||1;e.x+=dx/d*2;e.y+=dy/d*2;if(ball.owner===1&&Math.hypot(e.x-p1.x,e.y-p1.y)<42){ball.owner=0;ball.x=p1.x-32;ball.vx=-5;ball.vy=(Math.random()-.5)*5;say('🛡️ TACKLE!')}})
+}
+if(ball.owner===1){ball.x=p1.x+28;ball.y=p1.y}else if(ball.owner===2){ball.x=p2.x-28;ball.y=p2.y}else{ball.x+=ball.vx;ball.y+=ball.vy;ball.vx*=.993;ball.vy*=.993;ball.spin+=.22;trail.push({x:ball.x,y:ball.y});if(trail.length>14)trail.shift()}
+if(ball.owner===0&&Math.hypot(ball.x-p1.x,ball.y-p1.y)<43)ball.owner=1;
+if(two&&ball.owner===0&&Math.hypot(ball.x-p2.x,ball.y-p2.y)<43)ball.owner=2;
+if(!two&&ball.owner===0&&Math.hypot(ball.x-p2.x,ball.y-p2.y)<35)ball.owner=2;
+if(ball.y<32||ball.y>588){ball.y=Math.max(32,Math.min(588,ball.y));ball.vy*=-1}
+if(ball.x>925)score(1);if(ball.x<75)score(2);
+particles.forEach(a=>{a.x+=a.vx;a.y+=a.vy;a.vy+=.05;a.life-=dt});particles=particles.filter(a=>a.life>0)
+}
+function draw(){
+ctx.clearRect(0,0,W,H);ctx.fillStyle='#287d3c';ctx.fillRect(0,0,W,H);
+ctx.fillStyle=M[mode].color+'25';ctx.fillRect(0,0,75,H);ctx.fillRect(925,0,75,H);
+ctx.strokeStyle='rgba(255,255,255,.72)';ctx.lineWidth=4;ctx.strokeRect(25,25,950,570);ctx.beginPath();ctx.moveTo(500,25);ctx.lineTo(500,595);ctx.stroke();ctx.beginPath();ctx.arc(500,310,82,0,Math.PI*2);ctx.stroke();
+ctx.setLineDash([12,12]);ctx.strokeRect(90,75,820,470);ctx.setLineDash([]);
+ctx.fillStyle='#fff';ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.fillText('YOUR SCORING LINE',130,53);ctx.fillText('OPPONENT SCORING LINE',855,53);
+trail.forEach((a,i)=>{ctx.globalAlpha=i/trail.length*.25;ctx.fillStyle=M[mode].color;ctx.beginPath();ctx.arc(a.x,a.y,6,0,7);ctx.fill();ctx.globalAlpha=1});
+enemies.forEach(e=>player(e,'#e33','D'));player(p1,'#168cff','YOU');if(two)player(p2,'#ff8c18','P2');else player(p2,'#e33','CPU');ballDraw();
+particles.forEach(a=>{ctx.globalAlpha=Math.max(0,a.life);ctx.fillStyle=a.col;ctx.beginPath();ctx.arc(a.x,a.y,4,0,7);ctx.fill();ctx.globalAlpha=1});
+if(running&&!practice){ctx.fillStyle='#0009';ctx.fillRect(390,9,220,34);ctx.fillStyle='#fff';ctx.font='bold 15px Arial';ctx.fillText('SWITCH IN '+Math.ceil(10-t)+'s',500,31)}
+}
+function player(a,col,label){
+  if(label==='YOU'){
+    // Boy version of the TRI-BALL STAR: short hair, green game shirt, shorts and sneakers.
+    ctx.save();
+    ctx.translate(a.x,a.y);
+    // glow ring
+    ctx.strokeStyle='#ffd21c';ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,0,31,0,Math.PI*2);ctx.stroke();
+
+    // legs
+    ctx.strokeStyle='#f1bd91';ctx.lineWidth=8;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(-8,15);ctx.lineTo(-11,29);ctx.moveTo(8,15);ctx.lineTo(11,29);ctx.stroke();
+    // sneakers
+    ctx.strokeStyle='#19a7ff';ctx.lineWidth=7;
+    ctx.beginPath();ctx.moveTo(-15,30);ctx.lineTo(-7,30);ctx.moveTo(7,30);ctx.lineTo(15,30);ctx.stroke();
+
+    // green jersey
+    ctx.fillStyle='#35a85b';ctx.beginPath();ctx.roundRect(-18,-8,36,30,8);ctx.fill();
+    ctx.strokeStyle='#102b1d';ctx.lineWidth=2;ctx.stroke();
+    // shirt number
+    ctx.fillStyle='#fff';ctx.font='bold 15px Arial';ctx.textAlign='center';ctx.fillText('23',0,13);
+
+    // arms
+    ctx.strokeStyle='#f1bd91';ctx.lineWidth=8;
+    ctx.beginPath();ctx.moveTo(-16,-2);ctx.lineTo(-25,10);ctx.moveTo(16,-2);ctx.lineTo(25,8);ctx.stroke();
+
+    // head
+    ctx.fillStyle='#f1bd91';ctx.beginPath();ctx.arc(0,-23,16,0,Math.PI*2);ctx.fill();
+    // short brown hair
+    ctx.fillStyle='#6b4329';ctx.beginPath();
+    ctx.arc(0,-29,16,Math.PI,Math.PI*2);
+    ctx.lineTo(15,-25);ctx.quadraticCurveTo(10,-38,0,-39);
+    ctx.quadraticCurveTo(-12,-38,-16,-27);ctx.closePath();ctx.fill();
+    // eyes
+    ctx.fillStyle='#222';ctx.beginPath();ctx.arc(-6,-23,2,0,7);ctx.arc(6,-23,2,0,7);ctx.fill();
+    // smile
+    ctx.strokeStyle='#222';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(0,-21,6,.15,Math.PI-.15);ctx.stroke();
+
+    ctx.fillStyle='#ffd21c';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('YOU',0,45);
+    ctx.restore();
+  }else{
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(a.x,a.y,26,0,7);ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText(label,a.x,a.y+4);
+  }
+}
+function ballDraw(){ctx.save();ctx.translate(ball.x,ball.y);ctx.rotate(ball.spin);ctx.fillStyle=M[mode].color;ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.stroke();ctx.restore()}
+function loop(ms){let dt=Math.min(.05,(ms-last)/1000);last=ms;update(dt);draw();requestAnimationFrame(loop)}
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=e=>{e.preventDefault();keys[k]=false};b.onpointerleave=()=>keys[k]=false;b.onpointercancel=()=>keys[k]=false});
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='arrowup')keys.up=true;if(k==='arrowdown')keys.down=true;if(k==='arrowleft')keys.left=true;if(k==='arrowright')keys.right=true;if('ijkl'.includes(k))keys[k]=true;if(e.code==='Space')action()});
+addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowup')keys.up=false;if(k==='arrowdown')keys.down=false;if(k==='arrowleft')keys.left=false;if(k==='arrowright')keys.right=false;if('ijkl'.includes(k))keys[k]=false});
+
+function mobileTap(id, fn){
+  const el=document.getElementById(id);
+  if(!el)return;
+  let fired=false;
+  const fire=(e)=>{e.preventDefault();if(fired)return;fired=true;fn();setTimeout(()=>fired=false,350)};
+  el.addEventListener('pointerup',fire,{passive:false});
+  el.addEventListener('touchend',fire,{passive:false});
+  el.addEventListener('click',fire);
+}
+mobileTap('quick',()=>gameStart(false,false));
+mobileTap('two',()=>gameStart(true,false));
+mobileTap('practice',()=>gameStart(false,true));
+mobileTap('how',()=>say('🏀 DRIBBLE = 3 • ⚽ KICK = 2 • 🏈 THROW/RUN = 6 • First to 25'));
+
+document.getElementById('act').onclick=action;document.getElementById('boost').onclick=boost;
+
+
+ui();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
