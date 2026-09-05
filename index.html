@@ -163,7 +163,69 @@ function player(a,col,label){
     ctx.fillStyle='#fff';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText(label,a.x,a.y+4);
   }
 }
-function ballDraw(){ctx.save();ctx.translate(ball.x,ball.y);ctx.rotate(ball.spin);ctx.fillStyle=M[mode].color;ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.stroke();ctx.restore()}
+function player(a,col,label){
+  let shirt='#35a85b',hc='#6b4329';
+  if(label==='P2'){shirt='#ff8c18';hc='#222';}
+  if(label==='D'){shirt=col;hc='#222';}
+
+  ctx.save();
+  ctx.translate(a.x,a.y);
+
+  if(label==='YOU'){
+    ctx.strokeStyle='#ffd21c';ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,0,32,0,Math.PI*2);ctx.stroke();
+  }
+
+  ctx.strokeStyle='#f1bd91';ctx.lineWidth=8;ctx.lineCap='round';
+  ctx.beginPath();
+  ctx.moveTo(-8,14);ctx.lineTo(-11,29);
+  ctx.moveTo(8,14);ctx.lineTo(11,29);ctx.stroke();
+
+  ctx.strokeStyle='#19a7ff';ctx.lineWidth=7;
+  ctx.beginPath();
+  ctx.moveTo(-15,30);ctx.lineTo(-7,30);
+  ctx.moveTo(7,30);ctx.lineTo(15,30);ctx.stroke();
+
+  ctx.fillStyle=shirt;
+  ctx.beginPath();ctx.roundRect(-18,-9,36,30,8);ctx.fill();
+
+  ctx.strokeStyle='#102b1d';ctx.lineWidth=2;ctx.stroke();
+
+  ctx.fillStyle='#fff';ctx.font='bold 14px Arial';ctx.textAlign='center';
+  ctx.fillText(label==='YOU'?'23':label==='P2'?'2':'10',0,12);
+
+  ctx.strokeStyle='#f1bd91';ctx.lineWidth=8;
+  ctx.beginPath();
+  ctx.moveTo(-16,-2);ctx.lineTo(-25,9);
+  ctx.moveTo(16,-2);ctx.lineTo(25,8);ctx.stroke();
+
+  ctx.fillStyle='#f1bd91';
+  ctx.beginPath();ctx.arc(0,-23,16,0,Math.PI*2);ctx.fill();
+
+  ctx.fillStyle=hc;
+  ctx.beginPath();
+  ctx.arc(0,-29,16,Math.PI,Math.PI*2);
+  ctx.lineTo(15,-25);
+  ctx.quadraticCurveTo(10,-38,0,-39);
+  ctx.quadraticCurveTo(-12,-38,-16,-27);
+  ctx.closePath();ctx.fill();
+
+  ctx.fillStyle='#222';
+  ctx.beginPath();
+  ctx.arc(-6,-23,2,0,Math.PI*2);
+  ctx.arc(6,-23,2,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.strokeStyle='#222';ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(0,-21,6,.15,Math.PI-.15);ctx.stroke();
+
+  ctx.fillStyle=label==='YOU'?'#ffd21c':'#fff';
+  ctx.font='bold 11px Arial';
+  ctx.fillText(label==='YOU'?'YOU':label,0,45);
+
+  ctx.restore();
+}
+  function ballDraw(){ctx.save();ctx.translate(ball.x,ball.y);ctx.rotate(ball.spin);ctx.fillStyle=M[mode].color;ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.stroke();ctx.restore()}
 function loop(ms){let dt=Math.min(.05,(ms-last)/1000);last=ms;update(dt);draw();requestAnimationFrame(loop)}
 document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};b.onpointerup=e=>{e.preventDefault();keys[k]=false};b.onpointerleave=()=>keys[k]=false;b.onpointercancel=()=>keys[k]=false});
 addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='arrowup')keys.up=true;if(k==='arrowdown')keys.down=true;if(k==='arrowleft')keys.left=true;if(k==='arrowright')keys.right=true;if('ijkl'.includes(k))keys[k]=true;if(e.code==='Space')action()});
